@@ -208,7 +208,7 @@ const fmtCode=c=>c.slice(0,4)+'-'+c.slice(4);
 const must=r=>{if(r.error)throw r.error;return r.data};
 function payload(id){
  const s=S.students[id],x=stats(id),c=S.cfg;
- return {sid:id,name:s.name,avatar:s.avatar,goal:s.goal||'',className:c.className,teacher:c.teacher,unit:c.unit,
+ return {sid:id,schedule:s.schedule||{},changes:(s.changes||[]).filter(c=>c.date>=today()),fee:s.fee?{month:today().slice(0,7),...feeOf(id,today().slice(0,7)),bank:c.bank||''}:null,name:s.name,avatar:s.avatar,goal:s.goal||'',className:c.className,teacher:c.teacher,unit:c.unit,
   total:x.total,balance:x.balance,level:x.level,rank:x.rank,into:x.into,step:x.step,streak:x.streak,badges:x.badges,criteria:c.criteria,
   evidence:evList().filter(e=>e.sid===id&&e.show).slice(0,24).map(e=>({kind:e.kind,asset:e.asset,tag:e.tag,date:e.date,sec:e.sec||0,rating:e.rating||0,note:e.note,ref:e.ref})),reflections:(s.reflections||[]).slice(-5),
   hw:hwList().filter(h=>h.status[id]).slice(0,20).map(h=>({id:h.id,questions:h.questions||[],answers:h.status[id].answers||[],qs:h.status[id].qs||[],files:h.status[id].files||[],title:h.title,desc:h.desc,due:h.due,s:h.status[id].s,score:h.status[id].score||'',note:h.status[id].note||'',xp:h.xp})),
@@ -284,17 +284,17 @@ const urls={},want=new Set();let signT=null;
 const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 function src(a){if(a.startsWith('data:')||a.startsWith('blob:'))return a;if(urls[a])return urls[a];want.add(a);clearTimeout(signT);signT=setTimeout(sign_,60);return BLANK}
 async function sign_(){const paths=[...want];want.clear();if(!sb||!paths.length)return;const{data}=await sb.storage.from('media').createSignedUrls(paths,3600*12);
- for(const d of data||[]){if(!d.signedUrl)continue;urls[d.path]=d.signedUrl;document.querySelectorAll('[data-p]').forEach(el=>{if(el.dataset.p===d.path)el.src=d.signedUrl})}}
+ for(const d of data||[]){if(!d.signedUrl)continue;urls[d.path]=d.signedUrl;document.querySelectorAll('[data-p]').forEach(el=>{if(el.dataset.p===d.path)el.src=d.signedUrl});document.querySelectorAll('[data-full]').forEach(el=>{if(el.dataset.full===d.path)el.href=d.signedUrl})}}
 const mmss=n=>Math.floor(n/60)+':'+String(Math.round(n%60)).padStart(2,'0');
 const media=e=>e.kind==='audio'?'<audio controls preload="none" style="width:100%" data-p="'+E(e.asset)+'" src="'+E(src(e.asset))+'"></audio>':'<img loading="lazy" alt="'+E(e.tag+' '+dm(e.date))+'" data-p="'+E(e.asset)+'" src="'+E(src(e.asset))+'" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in" data-act="zoom" data-arg="'+E(e.asset)+'">';
-const evCard=(e,admin)=>'<div class="sbox">'+media(e)+'<div class="xs"><b>'+E(admin&&S.students[e.sid]?S.students[e.sid].name+' · ':'')+E(e.tag)+'</b><br><span class="mute">'+dm(e.date)+(e.sec?' · '+mmss(e.sec):'')+(e.rating?' · '+'★'.repeat(e.rating):'')+(e.ref?' · '+E(e.ref):'')+'</span>'+(e.note?'<br>'+E(e.note):'')+'</div>'+(admin?btn('delev',V.armEv===e.id?'Bấm lần nữa để xóa':'Xóa','sm dng',e.id):'')+'</div>';
+const evCard=(e,admin)=>'<div class="sbox">'+media(e)+'<div class="xs"><b>'+E(admin&&S.students[e.sid]?S.students[e.sid].name+' · ':'')+E(e.tag)+'</b><br><span class="mute">'+dm(e.date)+(e.sec?' · '+mmss(e.sec):'')+(e.rating?' · '+'★'.repeat(e.rating):'')+(e.ref?' · '+E(e.ref):'')+'</span>'+(e.note?'<br>'+E(e.note):'')+'</div>'+(admin&&e.kind==='img'?btn('keep',e.keep?'📌 Đang giữ':'📌 Giữ lại','sm',e.id):'')+(admin?btn('delev',V.armEv===e.id?'Bấm lần nữa để xóa':'Xóa','sm dng',e.id):'')+'</div>';
 const gallery=(a,admin)=>a.length?'<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))">'+a.map(e=>evCard(e,admin)).join('')+'</div>':'';
 async function shrink(file){
  const url=URL.createObjectURL(file);
  try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
-  const k=Math.min(1,(db?1600:700)/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  const k=Math.min(1,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');
   c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));
  }finally{URL.revokeObjectURL(url)}
 }
 const EXT={'image/jpeg':'jpg','video/webm':'webm','audio/webm':'webm','audio/mp4':'m4a','video/mp4':'mp4','audio/x-m4a':'m4a','audio/mpeg':'mp3'};
@@ -349,7 +349,7 @@ function subBody(u){const p=u.payload||{};
  if(u.kind==='reflect')return '<p class="sm">Tự tin '+n15(p.conf)+'/5<br><b>Hiểu được:</b> '+E(cut(p.got))+'<br><b>Còn khó:</b> '+E(cut(p.hard))+'<br><b>Lần sau:</b> '+E(cut(p.next))+'</p>';
  return '<p>'+E(cut(p.text))+'</p>'+thumbs(own(u.files,u.student_id))}
 const when=t=>{const d=new Date(t);return dm(iso(d))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-async function setSub(id,patch){try{must(await sb.from('submissions').update(patch).eq('id',id));const u=subs.find(x=>x.id===id);if(u)Object.assign(u,patch);render()}catch(e){toast('Chưa gửi được, thử lại nhé.')}}
+async function setSub(id,patch){try{must(await sb.from('submissions').update(patch).eq('id',id));const u=subs.find(x=>x.id===id);if(u){Object.assign(u,patch);if(patch.reply)notify([u.student_id],'Thầy đã trả lời',patch.reply)}render()}catch(e){toast('Chưa gửi được, thử lại nhé.')}}
 function takeSub(id,reply){
  const u=subs.find(x=>x.id===id),s=u&&S.students[u.student_id],p=u&&u.payload||{};if(!s)return toast('Học sinh này đã bị xóa.');
  if(u.kind==='hw'){const h=S.homework[p.hw];if(!h||!h.status[s.id])return toast('Bài tập này không còn.');
@@ -369,12 +369,109 @@ function gradeForm(h,i){
    const got=x.qs.filter(v=>v!=='').map(Number);x.score=d.score||(got.length?avg(got).toFixed(1):'');
    let st=d.state;if(st==='todo'&&(x.score||d.note))st=sent>o.due?'late':'done';
    if(st!==x.s){x.s=st;x.xp=st==='todo'?0:st==='done'?o.xp:S.cfg.hw[st];x.date=today()}
-   closeModal();save('homework',h,o);if(stats(i).level>lv)confetti();toast('Đã chấm bài')}});
+   closeModal();save('homework',h,o);notify([i],'Thầy đã chấm bài',o.title);if(stats(i).level>lv)confetti();toast('Đã chấm bài')}});
 }
 function reflectHtml(r){return '<div class="item"><div class="grow sm"><span class="up">'+full(r.date)+' · tự tin '+r.conf+'/5</span><br><b>Hiểu được:</b> '+E(r.got)+'<br><b>Còn khó:</b> '+E(r.hard)+'<br><b>Lần sau em sẽ:</b> '+E(r.next)+'</div></div>'}
 
+/* ---------- thông báo đẩy ---------- */
+async function pushCall(body){const r=await sb.functions.invoke('push',{body});if(r.error)throw r.error;return r.data}
+function notify(students,title,body){if(!isTeacher||!students.length)return;setTimeout(()=>pushCall({students,title,body}).catch(()=>{}),3500)}
+const unb64u=t=>Uint8Array.from(atob((t+'==='.slice((t.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function enablePush(){
+ if(!('serviceWorker'in navigator)||!('PushManager'in window))return toast('iPhone: hãy Thêm vào MH chính rồi mở app từ biểu tượng đó.');
+ try{
+  if(await Notification.requestPermission()!=='granted')return toast('Bạn đã chặn thông báo. Bật lại trong cài đặt điện thoại.');
+  const{key}=await pushCall({action:'key'}),reg=await navigator.serviceWorker.ready;
+  const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(key)});
+  must(await sb.from('push_subs').upsert({endpoint:sub.endpoint,user_id:me.id,sub:sub.toJSON()}));
+  toast('Đã bật thông báo trên máy này ✓');
+ }catch(e){toast('Chưa bật được. Thầy cần cài hàm thông báo trên Supabase.')}
+}
+async function disablePush(){try{const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}}catch(e){}}
+
+/* ---------- lịch học ---------- */
+const DAYS=[1,2,3,4,5,6,0],DS=['CN','T2','T3','T4','T5','T6','T7'];
+function slotOf(st,date){
+ const ch=(st.changes||[]).filter(c=>c.date===date),out=[];
+ const base=(st.schedule||{})[pd(date).getDay()];
+ if(base&&!ch.some(c=>c.type==='off'))out.push({date,time:base.time,dur:base.dur});
+ ch.filter(c=>c.type==='extra').forEach(c=>out.push({date,time:c.time,dur:c.dur,extra:1,note:c.note}));
+ return out;
+}
+function nextSlots(st,n){const out=[];for(let i=0;i<60&&out.length<n;i++){const d=new Date();d.setDate(d.getDate()+i);out.push(...slotOf(st,iso(d)))}return out.slice(0,n)}
+const daySlots=date=>stuList().flatMap(s=>slotOf(s,date).map(x=>({...x,s}))).sort((a,b)=>a.time.localeCompare(b.time));
+const schedText=st=>DAYS.filter(d=>(st.schedule||{})[d]).map(d=>DS[d]+' '+st.schedule[d].time).join(', ')||'Chưa xếp lịch';
+function weekCard(){
+ let h='';for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const k=iso(d),a=daySlots(k);if(!a.length)continue;
+  h+='<div class="item"><div class="grow"><span class="up">'+(i===0?'Hôm nay · ':'')+THU[d.getDay()]+' '+dm(k)+'</span>'+a.map(x=>{const done=sessList().some(q=>q.date===k&&rec(q,x.s.id));return '<div class="row between"><span class="grow">'+E(x.time+' · '+x.s.avatar+' '+x.s.name)+(x.extra?' <span class="chip gold">Học bù</span>':'')+'</span>'+(done?'<span class="chip ok">Đã check-in</span>':k<=today()?btn('checkslot','Check-in','sm pri',x.s.id+'|'+k+'|'+x.time+'|'+x.dur):'')+'</div>'}).join('')+'</div></div>'}
+ return '<div class="card"><div class="row between"><h2>🗓 Lịch 7 ngày tới</h2><div class="row">'+btn('sched','Xếp lịch','sm')+btn('change','Báo nghỉ / học bù','sm')+'</div></div>'+(h||'<p class="mute">Chưa xếp lịch cố định. Bấm “Xếp lịch”.</p>')+'</div>';
+}
+const stuSelect=(d,f)=>'<label class="f">Học sinh<select data-f="'+f+'" id="sel-'+f+'">'+stuList().map(s=>'<option value="'+s.id+'" '+(s.id===d[f]?'selected':'')+'>'+E(s.name)+'</option>').join('')+'</select></label>';
+function schedForm(sid){
+ if(!stuList().length)return toast('Thêm học sinh trước đã');
+ const load=id=>clone(S.students[id].schedule||{});
+ const d={sid:sid||stuList()[0].id};let cur=d.sid;const m={title:'Lịch học cố định',d,sc:load(d.sid),
+  body(){if(cur!==d.sid){cur=d.sid;this.sc=load(cur)}
+   return stuSelect(d,'sid')+'<div class="row">'+DAYS.map(n=>'<button type="button" class="chip" data-act="daytog" data-arg="'+n+'" aria-pressed="'+!!this.sc[n]+'">'+DS[n]+'</button>').join('')+'</div>'+DAYS.filter(n=>this.sc[n]).map(n=>'<div class="fg"><label class="f">'+THU[n]+' · giờ<input type="time" id="t'+n+'" data-slot="'+n+'|time" value="'+E(this.sc[n].time)+'"></label><label class="f">Số phút<input type="number" id="u'+n+'" data-slot="'+n+'|dur" value="'+E(this.sc[n].dur)+'"></label></div>').join('')},
+  ok(){const s=clone(S.students[d.sid]);s.schedule=this.sc;closeModal();save('students',s.id,s);notify([s.id],'Lịch học đã cập nhật',schedText(s));toast('Đã lưu lịch')}};
+ openModal(m);
+}
+function changeForm(){
+ if(!stuList().length)return toast('Thêm học sinh trước đã');
+ form('Báo nghỉ / học bù',{name:stuList()[0].name,type:'Nghỉ buổi',date:today(),time:'18:00',dur:90,note:''},[['name','Học sinh','select',stuList().map(s=>s.name)],['type','Loại','select',['Nghỉ buổi','Học bù']],['date','Ngày','date'],['time','Giờ (nếu học bù)','time'],['dur','Số phút (nếu học bù)','number'],['note','Ghi chú']],v=>{
+  const s=clone(stuList().find(x=>x.name===v.name)),off=v.type==='Nghỉ buổi';if(!v.date)return false;
+  s.changes=(s.changes||[]).filter(c=>c.date>=iso(new Date(Date.now()-60*864e5))&&!(c.date===v.date&&c.type===(off?'off':'extra'))).concat({date:v.date,type:off?'off':'extra',time:v.time,dur:v.dur,note:v.note});
+  save('students',s.id,s);notify([s.id],off?'Nghỉ buổi học':'Lịch học bù',full(v.date)+(off?'':' lúc '+v.time)+(v.note?' · '+v.note:''));toast('Đã lưu và báo phụ huynh')});
+}
+
+/* ---------- học phí ---------- */
+const money=n=>Math.round(n||0).toLocaleString('vi-VN')+'đ';
+function feeOf(id,month){
+ const st=S.students[id],monthly=st.feeType==='Theo tháng';
+ const by={};
+ for(const q of vals(S.sessions)){const r=rec(q,id);if(!r)continue;if(!(r.att==='present'||r.att==='late'||(r.att==='absent'&&st.countAbsent==='Có')))continue;
+  const k=q.date.slice(0,7);by[k]=by[k]||{n:0,due:0};by[k].n++;by[k].due=monthly?(+st.fee||0):by[k].due+(+r.fee||+st.fee||0)}
+ const pays=st.payments||[],cur=by[month]||{n:0,due:0},paid=pays.filter(p=>p.month===month).reduce((a,p)=>a+p.amount,0);
+ const owe=Object.values(by).reduce((a,x)=>a+x.due,0)-pays.reduce((a,p)=>a+p.amount,0);
+ return {count:cur.n,due:cur.due,paid,owe,pays:pays.filter(p=>p.month===month)};
+}
+let feeMonth=today().slice(0,7);
+function feeForm(id){
+ const s=S.students[id];
+ form('Học phí · '+s.name,{fee:s.fee||0,feeType:s.feeType||'Theo buổi',countAbsent:s.countAbsent||'Không'},[['fee','Mức học phí (đ)','number'],['feeType','Cách tính','select',['Theo buổi','Theo tháng']],['countAbsent','Tính tiền buổi vắng không phép','select',['Không','Có']]],v=>{save('students',id,{...clone(S.students[id]),...v})});
+}
+function payForm(id){
+ const s=S.students[id],f=feeOf(id,feeMonth);
+ form('Ghi đã thu · '+s.name,{amount:Math.max(0,f.due-f.paid),date:today(),note:''},[['amount','Số tiền (đ)','number'],['date','Ngày thu','date'],['note','Ghi chú (tiền mặt, chuyển khoản…)']],v=>{if(v.amount<=0){toast('Nhập số tiền lớn hơn 0');return false}const o=clone(S.students[id]);o.payments=(o.payments||[]).concat({id:uid(),month:feeMonth,...v});save('students',id,o);notify([id],'Thầy đã nhận học phí',money(v.amount)+' · tháng '+feeMonth.slice(5));toast('Đã ghi nhận')});
+}
+
+/* ---------- tự dọn ảnh cũ ---------- */
+async function cleanup(force){
+ if(!isTeacher||!sb||!ready)return;
+ const days=S.cfg.cleanDays??30;if(!days)return;
+ try{if(!force&&localStorage.getItem('lophoc-clean')===today())return}catch(e){}
+ const cut_=Date.now()-days*864e5,bucket=sb.storage.from('media');
+ const keep=new Set(vals(S.evidence).filter(e=>e.keep).map(e=>e.asset));
+ const waiting=must(await sb.from('submissions').select('*').eq('status','new'));
+ waiting.forEach(u=>(u.files||[]).forEach(f=>keep.add(f)));
+ const gone=new Set();
+ for(const s of stuList())for(const dir of[s.id,s.id+'/private']){
+  const list=must(await bucket.list(dir,{limit:1000,sortBy:{column:'created_at',order:'asc'}}));
+  for(const f of list){const path=dir+'/'+f.name;if(/\.jpe?g$|\.png$/i.test(f.name)&&new Date(f.created_at).getTime()<cut_&&!keep.has(path))gone.add(path)}
+ }
+ const all_=[...gone];for(let i=0;i<all_.length;i+=100)must(await bucket.remove(all_.slice(i,i+100)));
+ if(all_.length){
+  for(const e of vals(S.evidence))if(gone.has(e.asset))del('evidence',e.id);
+  for(const h of vals(S.homework)){if(!vals(h.status).some(t=>(t.files||[]).some(f=>gone.has(f))))continue;const c=clone(h);for(const t of vals(c.status))if(t.files)t.files=t.files.filter(f=>!gone.has(f));save('homework',c.id,c)}
+  for(const u of must(await sb.from('submissions').select('*').eq('status','done')))if((u.files||[]).some(f=>gone.has(f)))must(await sb.from('submissions').update({files:u.files.filter(f=>!gone.has(f))}).eq('id',u.id));
+ }
+ try{localStorage.setItem('lophoc-clean',today())}catch(e){}
+ if(all_.length)toast('Đã dọn '+all_.length+' ảnh cũ hơn '+days+' ngày');else if(force)toast('Không có ảnh nào quá '+days+' ngày');
+}
+
 /* ---------- các màn hình ---------- */
-const NAV=[['home','🏠','Tổng quan'],['mail','📬','Hộp thư'],['sessions','📅','Buổi học'],['homework','📝','Bài tập'],['students','🧑‍🎓','Học sinh'],['proof','📷','Minh chứng'],['rewards','🎁','Thưởng'],['stats','📊','Thống kê'],['report','👪','Phụ huynh'],['settings','⚙️','Cài đặt']];
+const NAV=[['home','🏠','Tổng quan'],['mail','📬','Hộp thư'],['sessions','📅','Buổi học'],['homework','📝','Bài tập'],['fee','💰','Học phí'],['students','🧑‍🎓','Học sinh'],['proof','📷','Minh chứng'],['rewards','🎁','Thưởng'],['stats','📊','Thống kê'],['report','👪','Phụ huynh'],['settings','⚙️','Cài đặt']];
 let page='home',sel=null,month=today().slice(0,7),rep={id:'',from:iso(new Date(Date.now()-29*864e5)),to:today(),text:null},preview=null;
 const head=(t,sub,actions)=>'<div class="row between head"><div class="grow"><h1>'+t+'</h1>'+(sub?'<p class="dim sm">'+sub+'</p>':'')+'</div><div class="row">'+(actions||'')+'</div></div>';
 const V={};
@@ -384,7 +481,7 @@ V.home=()=>{
  if(!st.length)return h+'<div class="card hero"><h2>Bắt đầu trong 3 bước</h2><p class="dim">1. Thêm học sinh. 2. Check-in buổi dạy. 3. Vào mục Phần thưởng tự nhập quà. Muốn xem app trông thế nào khi có dữ liệu, hãy nạp lớp mẫu (xóa được trong Cài đặt).</p><div class="row">'+btn('newstu','Thêm học sinh','pri')+btn('demo','Nạp lớp mẫu')+'</div></div>';
  const rs=ms.flatMap(s=>vals(s.records)),came=rs.filter(r=>r.att==='present'||r.att==='late').length;
  const hw=vals(S.homework).flatMap(x=>vals(x.status).map(t=>({t,due:x.due}))).filter(o=>o.due.startsWith(m)&&(o.t.s!=='todo'||o.due<today()));
- h+='<div class="kpis">'+kpi('Buổi tháng này',ms.length,'tổng '+sessList().length+' buổi','var(--ac)')+kpi('Chuyên cần',rs.length?Math.round(came/rs.length*100)+'%':'–',came+'/'+rs.length+' lượt','var(--blue)')+kpi('Hoàn thành bài',hw.length?Math.round(hw.filter(o=>['done','late'].includes(o.t.s)).length/hw.length*100)+'%':'–','bài đến hạn tháng này','var(--vio)')+kpi('Chất lượng buổi',f1(avg(ms.map(sessScore).filter(x=>x!=null))),'trên thang 5','var(--gold)')+'</div>';
+ h+=weekCard()+'<div class="kpis">'+kpi('Buổi tháng này',ms.length,'tổng '+sessList().length+' buổi','var(--ac)')+kpi('Chuyên cần',rs.length?Math.round(came/rs.length*100)+'%':'–',came+'/'+rs.length+' lượt','var(--blue)')+kpi('Hoàn thành bài',hw.length?Math.round(hw.filter(o=>['done','late'].includes(o.t.s)).length/hw.length*100)+'%':'–','bài đến hạn tháng này','var(--vio)')+kpi('Chất lượng buổi',f1(avg(ms.map(sessScore).filter(x=>x!=null))),'trên thang 5','var(--gold)')+'</div>';
  const top=st.map(s=>({s,x:stats(s.id)})).sort((a,b)=>b.x.total-a.x.total).slice(0,3);
  const pod=(o,i)=>o?'<div class="pod p'+(i+1)+'" data-act="stu" data-arg="'+o.s.id+'" role="button" tabindex="0"><span style="font-size:1.3rem">'+['🥇','🥈','🥉'][i]+'</span>'+avatar(o.s)+'<b class="sm grow">'+E(o.s.name)+'</b><span class="chip gold num">'+o.x.total+' '+E(S.cfg.unit)+'</span></div>':'<div></div>';
  const alerts=[];
@@ -412,7 +509,7 @@ V.sessions=()=>{
  for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0'),ss=sessList().filter(s=>s.date===k);
   cal+='<button type="button" data-act="day" data-arg="'+k+'" class="'+(ss.length?'has ':'')+(k===today()?'today':'')+'" aria-label="'+full(k)+(ss.length?', '+ss.length+' buổi':'')+'"><b>'+d+'</b>'+(ss.length?'<span class="xs">'+ss.length+' buổi</span>':'')+'</button>'}
  const list=sessList().filter(s=>s.date.startsWith(month));
- return head('Buổi học','Bấm vào một ngày để check-in cho ngày đó',btn('newsess','✔ Check-in','pri'))+
+ return head('Buổi học','Bấm vào một ngày để check-in cho ngày đó',btn('newsess','✔ Check-in','pri'))+weekCard()+
   '<div class="card"><div class="row between">'+btn('mon','‹ Trước','sm',-1)+'<h2>Tháng '+m+'/'+y+'</h2>'+btn('mon','Sau ›','sm',1)+'</div><div class="cal">'+cal+'</div></div>'+(list.map(sessCard).join('')||empty('Tháng này chưa có buổi nào.'));
 };
 V.homework=()=>head('Bài tập','Bấm trạng thái để chấm. Điểm cộng trừ tự động.',btn('newhw','Giao bài mới','pri'))+(hwList().map(h=>{
@@ -441,6 +538,13 @@ V.mail=()=>{
  return head('Hộp thư','Bài nộp, phản tư và lời nhắn từ gia đình',btn('refresh','↻ Tải lại'))+(n.map(card).join('')||empty('Chưa có gì mới.'))+(o.length?'<h2>Đã xử lý</h2>'+o.map(card).join(''):'');
 };
 const replies={};
+V.fee=()=>{
+ const[y,m]=feeMonth.split('-').map(Number),a=stuList().map(s=>({s,f:feeOf(s.id,feeMonth)}));
+ const sum=k=>a.reduce((x,o)=>x+Math.max(0,o.f[k]),0);
+ return head('Học phí','Tự tính theo các buổi đã check-in',btn('bank','Thông tin chuyển khoản'))+
+ '<div class="card"><div class="row between">'+btn('fmon','‹ Trước','sm',-1)+'<h2>Tháng '+m+'/'+y+'</h2>'+btn('fmon','Sau ›','sm',1)+'</div></div><div class="kpis">'+kpi('Phải thu tháng',money(sum('due')),'','var(--blue)')+kpi('Đã thu',money(sum('paid')),'','var(--ac)')+kpi('Tổng còn nợ',money(sum('owe')),'cộng dồn mọi tháng','var(--gold)')+'</div>'+
+ (a.map(({s,f})=>'<div class="card"><div class="row between"><h3 class="grow">'+E(s.avatar+' '+s.name)+'</h3><span class="chip '+(!s.fee?'':f.owe>0?'bad':'ok')+'">'+(!s.fee?'Chưa đặt phí':f.owe>0?'Còn nợ '+money(f.owe):'Đã đủ')+'</span></div><p class="sm dim">'+f.count+' buổi · phải thu '+money(f.due)+' · đã thu '+money(f.paid)+'<br>'+(s.fee?money(s.fee)+(s.feeType==='Theo tháng'?' mỗi tháng':' mỗi buổi'):'')+'</p>'+f.pays.map(p=>'<div class="item"><span class="grow sm">'+dm(p.date)+' · '+money(p.amount)+(p.note?' · '+E(p.note):'')+'</span>'+btn('delpay',V.armP===p.id?'Bấm lần nữa để xóa':'Xóa','sm dng',s.id+'|'+p.id)+'</div>').join('')+'<div class="row">'+btn('pay','Ghi đã thu','sm pri',s.id)+btn('setfee','Đặt học phí','sm',s.id)+(f.owe>0?btn('remind','Nhắc phụ huynh','sm',s.id):'')+'</div></div>').join('')||empty('Chưa có học sinh.'));
+};
 V.proof=()=>{
  const all=evList(),f=V.pf&&S.students[V.pf]?V.pf:'',a=all.filter(e=>!f||e.sid===f),au=a.filter(e=>e.kind==='audio'),rated=a.filter(e=>e.rating);
  const byTag=TAGS.map(t=>[t,a.filter(e=>e.tag===t)]).filter(x=>x[1].length);
@@ -488,6 +592,7 @@ V.settings=()=>{
  '<div class="grid"><div class="card"><div class="row between"><h2>Nhiệm vụ cộng '+u+'</h2>'+btn('newrule','Thêm','sm',1)+'</div>'+c.rules.filter(r=>r.xp>0).map(row).join('')+'</div><div class="card"><div class="row between"><h2>Lỗi và hình phạt</h2>'+btn('newrule','Thêm','sm',-1)+'</div>'+c.rules.filter(r=>r.xp<=0).map(row).join('')+'</div></div>'+
  '<div class="card"><h2>Điểm tự động</h2><p class="sm dim">Có mặt '+sign(c.att.present)+' · Trễ '+sign(c.att.late)+' · Nghỉ phép '+sign(c.att.excused)+' · Vắng '+sign(c.att.absent)+' · Buổi xuất sắc (≥4.5) '+sign(c.great)+' · Buổi kém (≤2) '+sign(c.poor)+'<br>Bài đúng hạn '+sign(c.hw.done)+' · Trễ '+sign(c.hw.late)+' · Không làm '+sign(c.hw.missed)+'</p><div class="row">'+btn('pts','Chỉnh điểm')+btn('general','Tên lớp, đơn vị điểm, cấp bậc, link app')+'</div><p class="xs mute">Đổi mức điểm chỉ áp dụng cho buổi và bài chấm sau đó.</p></div>'+
  '<div class="card"><h2>Mời phụ huynh</h2><p class="sm">Dán địa chỉ app vào “Tên lớp…, link app”. Sau đó mở hồ sơ từng bạn và bấm “Sao chép tin nhắn mời”. Bố, mẹ và học sinh mỗi người tạo tài khoản riêng rồi nhập cùng một mã.</p>'+'<div class="row">'+btn('password','Đổi mật khẩu')+btn('logout','Đăng xuất')+'</div></div>'+
+ '<div class="card"><h2>Thông báo và dọn ảnh</h2><p class="sm dim">Ảnh cũ hơn '+(c.cleanDays??30)+' ngày được tự xóa khi thầy mở app (0 là tắt). Ảnh đã ghim và ảnh chưa chấm được giữ lại. Ảnh đã xóa không khôi phục được.</p><div class="row">'+btn('pushon','🔔 Bật thông báo trên máy này','gold')+btn('cleanset','Đổi số ngày')+btn('cleannow','Dọn ngay')+'</div></div>'+
  '<div class="card"><h2>Sao lưu</h2><div class="row">'+btn('export','Tải bản sao lưu')+'<label class="btn">Khôi phục từ tệp<input type="file" id="imp" accept="application/json" hidden></label>'+(stuList().some(s=>s.demo)?btn('undemo',V.arm?'Bấm lần nữa để xóa':'Xóa lớp mẫu','dng'):'')+'</div></div>';
 };
 
@@ -497,18 +602,20 @@ const drafts={};
 const DK=k=>(pData?pData.sid:'x')+'.'+k;
 const draft=k=>drafts[DK(k)]||'';
 const ta=(k,l)=>'<label class="f">'+l+'<textarea data-d="'+E(k)+'" id="d-'+E(k)+'">'+E(draft(k))+'</textarea></label>';
-const PTABS=[['home','🏠','Tiến độ'],['hw','📝','Bài tập'],['lessons','📅','Buổi học'],['gift','🎁','Thưởng'],['talk','💬','Gửi thầy']];
+const PTABS=[['home','🏠','Tiến độ'],['hw','📝','Bài tập'],['lessons','📅','Lịch & phí'],['gift','🎁','Thưởng'],['talk','💬','Gửi thầy']];
 const picker=k=>'<div class="row"><label class="btn">📷 Chụp ảnh<input type="file" accept="image/*" capture="environment" data-pick="'+k+'" hidden></label><label class="btn">🖼 Chọn ảnh<input type="file" accept="image/*" multiple data-pick="'+k+'" hidden></label></div>'+((pending[DK(k)]||[]).length?'<div class="row">'+pending[DK(k)].map((p,n)=>'<img alt="Ảnh sắp gửi, bấm để bỏ" src="'+p.asset+'" data-act="unpick" data-arg="'+E(k)+'|'+n+'" style="width:72px;height:72px;object-fit:cover;border-radius:10px">').join('')+'<span class="xs mute">Bấm vào ảnh để bỏ</span></div>':'');
 const sentList=list=>list.map(u=>'<div class="sbox"><div class="row between"><span class="up">'+KIND[u.kind]+' · '+when(u.created_at)+'</span><span class="chip '+(u.status==='new'?'gold':'ok')+'">'+(u.status==='new'?'Đang chờ thầy':'Thầy đã xem')+'</span></div>'+subBody(u)+(u.reply?'<p class="sm chip ok">Thầy: '+E(u.reply)+'</p>':'')+'</div>').join('');
+const nextCard=p=>{const a=nextSlots(p,4),off=(p.changes||[]).filter(c=>c.type==='off'&&c.date>=today());return '<div class="card"><h2>🗓 Lịch học</h2>'+(a.map(x=>'<div class="item"><span class="grow">'+THU[pd(x.date).getDay()]+' '+dm(x.date)+' · '+E(x.time)+' ('+E(x.dur)+' phút)'+(x.note?' · '+E(x.note):'')+'</span>'+(x.extra?'<span class="chip gold">Học bù</span>':x.date===today()?'<span class="chip ok">Hôm nay</span>':'')+'</div>').join('')||'<p class="mute">Chưa có lịch cố định.</p>')+off.map(c=>'<p class="chip bad">Nghỉ '+dm(c.date)+(c.note?' · '+E(c.note):'')+'</p>').join('')+'</div>'};
+const feeCard=f=>f?'<div class="card"><h2>💰 Học phí tháng '+Number(f.month.slice(5))+'</h2><p>'+f.count+' buổi · '+money(f.due)+' · đã đóng '+money(f.paid)+'</p><p class="chip '+(f.owe>0?'bad':'ok')+'">'+(f.owe>0?'Còn cần đóng '+money(f.owe):'Đã đóng đủ')+'</p>'+(f.bank&&f.owe>0?'<p class="sm" style="white-space:pre-line">'+E(f.bank)+'</p>':'')+'</div>':'';
 function portalView(p){
  const u=E(p.unit),todo=p.hw.filter(h=>h.s==='todo'),did=p.hw.filter(h=>h.s!=='todo'),mine=subs.filter(x=>x.student_id===p.sid);
  const hero='<div class="card hero"><div class="row">'+avatar(p,1)+'<div class="grow"><span class="up">'+E(p.className)+'</span><h1>'+E(p.name)+'</h1><span class="chip gold">'+E(p.rank)+'</span> <span class="chip">🔥 '+p.streak+' buổi</span></div>'+hex_(p)+'</div><div class="bar" style="height:14px"><i style="width:'+p.into/p.step*100+'%"></i></div><div class="row between sm"><b class="num">'+p.total+' '+u+'</b><span class="mute">còn '+(p.step-p.into)+' để lên cấp '+(p.level+1)+'</span></div>'+(p.goal?'<p>🎯 '+E(p.goal)+'</p>':'')+'</div>';
  const lesson=q=>'<div class="item"><div class="grow"><span class="up">'+full(q.date)+(q.time?' · '+E(q.time):'')+' · '+ATT[q.att]+'</span><br><b>'+E(q.topic)+'</b><br><span class="sm dim" style="white-space:pre-line">'+E(q.content)+'</span>'+(q.att==='present'||q.att==='late'?'<div class="row xs">'+p.criteria.map((n,i)=>'<span>'+E(n)+' <span style="color:var(--gold)">'+'★'.repeat(q.ratings[i]||0)+'</span></span>').join('')+'</div>':'')+(q.comment?'<p class="sm">💬 '+E(q.comment)+'</p>':'')+q.events.map(e=>'<span class="chip '+(e.xp>0?'ok':'bad')+'">'+E(e.name)+' '+sign(e.xp)+(e.xp<0&&e.fix?' · '+E(e.fix):'')+(e.fixed?' · đã sửa':'')+'</span> ').join('')+'</div></div>';
  const T={
   home:()=>{const came=p.sessions.filter(q=>q.att==='present'||q.att==='late').length,sc=p.sessions.filter(q=>q.att==='present'||q.att==='late').map(q=>[dm(q.date),avg(q.ratings.filter(x=>x>0))]).reverse();
-   return hero+'<div class="kpis">'+kpi('Đi học',came+'/'+p.sessions.length,'buổi gần đây','var(--ac)')+kpi('Chất lượng',f1(avg(sc.map(x=>x[1]).filter(x=>x!=null))),'trên 5 sao','var(--gold)')+kpi('Bài chưa nộp',todo.length,'',todo.length?'var(--bad)':'var(--ac)')+'</div><div class="card"><h2>Xu hướng buổi học</h2>'+lineChart(sc)+'</div>'+(p.sessions[0]?'<div class="card"><h2>Buổi gần nhất</h2>'+lesson(p.sessions[0])+'</div>':'')+(p.board?'<div class="card"><h2>🏆 Bảng xếp hạng</h2>'+p.board.map((b,i)=>'<div class="item"><span class="grow">'+(i+1)+'. '+E(b.a+' '+b.n)+'</span><b class="num">'+b.x+'</b></div>').join('')+'</div>':'')},
+   return hero+'<button type="button" class="btn gold" data-act="pushon">🔔 Bật thông báo trên máy này</button>'+nextCard(p)+'<div class="kpis">'+kpi('Đi học',came+'/'+p.sessions.length,'buổi gần đây','var(--ac)')+kpi('Chất lượng',f1(avg(sc.map(x=>x[1]).filter(x=>x!=null))),'trên 5 sao','var(--gold)')+kpi('Bài chưa nộp',todo.length,'',todo.length?'var(--bad)':'var(--ac)')+'</div><div class="card"><h2>Xu hướng buổi học</h2>'+lineChart(sc)+'</div>'+(p.sessions[0]?'<div class="card"><h2>Buổi gần nhất</h2>'+lesson(p.sessions[0])+'</div>':'')+(p.board?'<div class="card"><h2>🏆 Bảng xếp hạng</h2>'+p.board.map((b,i)=>'<div class="item"><span class="grow">'+(i+1)+'. '+E(b.a+' '+b.n)+'</span><b class="num">'+b.x+'</b></div>').join('')+'</div>':'')},
   hw:()=>'<h2>Cần làm ('+todo.length+')</h2>'+(todo.map(h=>{const sent=mine.find(x=>x.kind==='hw'&&x.payload.hw===h.id&&(x.status==='new'||(h.files.length||h.answers.some(Boolean))));return '<div class="card"><div class="row between"><span class="chip '+(h.due<today()?'bad':'')+'">Hạn '+THU[pd(h.due).getDay()]+' '+dm(h.due)+'</span><span class="chip gold num">+'+h.xp+' '+u+'</span></div><h3>'+E(h.title)+'</h3><p class="sm dim" style="white-space:pre-line">'+E(h.desc)+'</p>'+(sent?sentList([sent]):h.questions.map((q,n)=>ta(h.id+'.'+n,'Câu '+(n+1)+'. '+E(q))).join('')+ta(h.id+'.text','Ghi chú kèm bài')+picker(h.id)+btn('sendhw','📤 Nộp bài','pri',h.id))+'</div>'}).join('')||empty('Đã làm hết bài. 🎉'))+(did.length?'<div class="card"><h2>Bài đã chấm</h2>'+did.map(h=>'<div class="item"><div class="grow"><b>'+E(h.title)+'</b>'+(h.note?'<br><span class="sm dim">💬 '+E(h.note)+'</span>':'')+h.questions.map((q,n)=>'<br><span class="xs mute">Câu '+(n+1)+': '+E(q)+' → '+E(h.answers[n]||'–')+(h.qs[n]?' ('+E(h.qs[n])+'/10)':'')+'</span>').join('')+thumbs(h.files)+'</div>'+(h.score?'<span class="chip">Điểm '+E(h.score)+'</span>':'')+'<span class="chip '+(h.s==='missed'?'bad':'ok')+'">'+HWS[h.s]+'</span></div>').join('')+'</div>':''),
-  lessons:()=>'<div class="card"><h2>Nhật ký buổi học</h2>'+(p.sessions.map(lesson).join('')||'<p class="mute">Chưa có buổi nào.</p>')+'</div>'+(p.evidence.length?'<div class="card"><h2>📷 Minh chứng</h2>'+gallery(p.evidence)+'</div>':''),
+  lessons:()=>nextCard(p)+feeCard(p.fee)+'<div class="card"><h2>Nhật ký buổi học</h2>'+(p.sessions.map(lesson).join('')||'<p class="mute">Chưa có buổi nào.</p>')+'</div>'+(p.evidence.length?'<div class="card"><h2>📷 Minh chứng</h2>'+gallery(p.evidence)+'</div>':''),
   gift:()=>hero+'<div class="card"><h2>🎁 Phần thưởng</h2><p class="sm dim">Đổi quà sẽ trừ vào '+u+' hiện có. Muốn đổi thì nhắn '+E(p.teacher)+'.</p>'+(p.rewards.slice().sort((a,b)=>a.cost-b.cost).map(r=>hbar(r.icon+' '+r.name+' · '+r.cost,p.balance,r.cost,p.balance>=r.cost?'✓':'−'+(r.cost-p.balance))).join('')||'<p class="mute">Phần thưởng sắp ra mắt.</p>')+'</div><div class="card"><h2>🏅 Huy hiệu</h2><div class="row">'+p.badges.map(b=>'<span class="chip '+(b[2]?'gold':'')+'" style="'+(b[2]?'':'opacity:.5')+'">'+(b[2]?b[0]:'🔒')+' '+E(b[1])+'</span>').join('')+'</div></div><div class="card"><h2>Nhật ký '+u+'</h2>'+p.history.map(l=>'<div class="item"><span class="grow sm">'+dm(l.date)+' · '+E(l.label)+'</span><b class="num" style="color:var('+(l.xp>0?'--ac':'--bad')+')">'+sign(l.xp)+'</b></div>').join('')+'</div>',
   talk:()=>'<div class="card"><h2>💬 Lời nhắn cho thầy</h2>'+ta('note','Xin nghỉ, hỏi bài, góp ý…')+picker('note')+btn('sendnote','Gửi','pri')+'</div><div class="card"><h2>🪞 Học sinh tự phản tư</h2><label class="f">Mức tự tin (1–5)<select data-d="rf.conf" id="d-conf">'+[1,2,3,4,5].map(n=>'<option '+(String(n)===(draft('rf.conf')||'3')?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+ta('rf.got','Hôm nay em hiểu được gì?')+ta('rf.hard','Chỗ nào còn khó?')+ta('rf.next','Lần sau em sẽ làm gì?')+btn('sendrf','Gửi phản tư','pri')+'</div>'+(mine.length?'<div class="card"><h2>Đã gửi</h2>'+sentList(mine.slice(0,15))+'</div>':'')+'<div class="row">'+(preview?'':btn('addchild','Thêm con / mã khác')+btn('password','Đổi mật khẩu')+btn('logout','Đăng xuất'))+'</div>'};
  return T[ptab]();
@@ -530,7 +637,7 @@ async function send(kind,payload_,key){
  if(sending)return;sending=true;toast('Đang gửi…');
  try{const files=[];for(const p of pending[DK(key)]||[])files.push(await store(p.blob,pData.sid));
   must(await sb.from('submissions').insert({student_id:pData.sid,sender:(myLinks.find(l=>l.student_id===pData.sid)||{}).name||'',kind,payload:payload_,files}));
-  delete pending[DK(key)];for(const k in drafts)if(k.startsWith(DK(kind==='hw'?key+'.':kind==='reflect'?'rf.':'note')))delete drafts[k];
+  pushCall({title:KIND[kind]+' mới',body:'Học sinh: '+pData.name}).catch(()=>{});delete pending[DK(key)];for(const k in drafts)if(k.startsWith(DK(kind==='hw'?key+'.':kind==='reflect'?'rf.':'note')))delete drafts[k];
   await loadFamily();toast('Đã gửi cho thầy ✓');confetti()}catch(e){toast('Chưa gửi được. Kiểm tra mạng rồi thử lại.')}
  sending=false;
 }
@@ -557,11 +664,12 @@ function render(){
 
 /* ---------- buổi học ---------- */
 function blankRec(){return{att:'present',ratings:[4,4,4,4],events:[],comment:''}}
-function sessionForm(id,date){
+function sessionForm(id,date,slot){
  if(!stuList().length){toast('Thêm học sinh trước đã');return}
  const old=id&&S.sessions[id],last=sessList()[0];
  const d=old?clone(old):{id:uid(),date:date||today(),time:new Date().toTimeString().slice(0,5),duration:90,topic:'',content:'',goalPct:80,well:'',hard:'',improve:'',records:{}};
- if(!old&&stuList().length===1)d.records[stuList()[0].id]=blankRec();
+ if(slot){d.time=slot.time||d.time;d.duration=+slot.dur||90;d.records[slot.sid]=blankRec()}
+ else if(!old&&stuList().length===1)d.records[stuList()[0].id]=blankRec();
  const pend=[];let M0;let hwT='',hwD=iso(new Date(pd(d.date).getTime()+3*864e5));
  const m={title:old?'Sửa buổi học':'Check-in buổi dạy',d,armed:false,pend,hwQ:'',
   set hwT(v){hwT=v},set hwD(v){hwD=v},
@@ -586,9 +694,9 @@ function sessionForm(id,date){
    const before=Object.fromEntries(ids.map(i=>[i,stats(i).level]));
    for(const i of ids){const r=d.records[i],o=old&&old.records[i],came=r.att==='present'||r.att==='late';
     if(!came)r.events=[];
-    r.attXp=o&&o.att===r.att?o.attXp:S.cfg.att[r.att];
+    r.attXp=o&&o.att===r.att?o.attXp:S.cfg.att[r.att];r.fee=o&&o.fee||+S.students[i].fee||0;
     const sc=recScore(r);r.qXp=sc==null?0:sc>=4.5?S.cfg.great:sc<=2?S.cfg.poor:0}
-   closeModal();save('sessions',d.id,d);
+   closeModal();save('sessions',d.id,d);if(!old)notify(ids,'Buổi học ngày '+dm(d.date),d.topic.trim()+(hwT.trim()?' · có bài về nhà':''));
    if(hwT.trim())addHw(hwNew(hwT.trim(),d.date,hwD,S.cfg.hw.done,ids,lines(M0.hwQ)));
    for(const p of pend)save('evidence',p.id,{...p,date:d.date,ref:d.topic.trim()});
    const up=ids.filter(i=>stats(i).level>before[i]);
@@ -608,7 +716,7 @@ function hwForm(id){
  openModal({title:old?'Sửa bài tập':'Giao bài tập',d,focus:true,
   body:()=>'<label class="f">Tên bài<input id="h-t" data-f="title" value="'+E(d.title)+'"></label><label class="f">Yêu cầu, hướng dẫn, link tài liệu<textarea id="h-d" data-f="desc">'+E(d.desc)+'</textarea></label><label class="f">Câu hỏi tự luận (mỗi dòng một câu, tối đa 20)<textarea id="h-q" data-f="qt" style="min-height:120px">'+E(d.qt)+'</textarea></label><div class="fg"><label class="f">Ngày giao<input type="date" id="h-a" data-f="assigned" value="'+d.assigned+'"></label><label class="f">Hạn nộp<input type="date" id="h-u" data-f="due" value="'+d.due+'"></label><label class="f">'+E(S.cfg.unit)+' khi đúng hạn<input type="number" id="h-x" data-f="xp" value="'+E(d.xp)+'"></label></div><span class="up">Giao cho</span><div class="row">'+stuList().map(s=>'<button type="button" class="chip" data-act="htog" data-arg="'+s.id+'" aria-pressed="'+!!d.status[s.id]+'">'+E(s.avatar+' '+s.name)+'</button>').join('')+'</div>',
   okLabel:old?'Lưu':'Giao bài',
-  ok:()=>{if(!d.title.trim()||!d.due||!d.assigned)return toast('Nhập tên bài và ngày');if(!Object.keys(d.status).length)return toast('Chọn học sinh');d.xp=Math.round(+d.xp||0);d.questions=lines(d.qt);delete d.qt;closeModal();save('homework',d.id,d);toast('Đã lưu bài tập')},
+  ok:()=>{if(!d.title.trim()||!d.due||!d.assigned)return toast('Nhập tên bài và ngày');if(!Object.keys(d.status).length)return toast('Chọn học sinh');d.xp=Math.round(+d.xp||0);d.questions=lines(d.qt);delete d.qt;closeModal();save('homework',d.id,d);if(!old)notify(Object.keys(d.status),'Bài tập mới',d.title+' · hạn '+dm(d.due));toast('Đã lưu bài tập')},
   del:old&&(()=>{closeModal();del('homework',d.id)})});
 }
 
@@ -652,7 +760,7 @@ const A={
  grade:a=>{const[h,i]=a.split('|');gradeForm(h,i)},
  take:id=>takeSub(id,replies[id]||''),refresh:()=>pollTeacher(true),unlink:async a=>{const[u,sid]=a.split('|');if(V.armL!==u){V.armL=u;return render()}V.armL=null;try{must(await sb.from('links').delete().eq('user_id',u).eq('student_id',sid));linkRows=linkRows.filter(l=>!(l.user_id===u&&l.student_id===sid));render()}catch(e){toast('Chưa gỡ được.')}},
 newev:()=>evForm(V.pf),evfor:a=>{const n=a.indexOf('|');evForm(a.slice(0,n),a.slice(n+1))},pf:i=>{V.pf=i;render()},recstart:startRec,recstop:stopRec,
- zoom:a=>openModal({title:'Ảnh minh chứng',body:()=>'<img alt="Minh chứng" src="'+E(src(a))+'" style="width:100%;border-radius:10px">'}),
+ zoom:a=>openModal({title:'Ảnh minh chứng',body:()=>'<img alt="Minh chứng" src="'+E(src(a))+'" style="width:100%;border-radius:10px"><a class="btn pri" data-full="'+E(a)+'" href="'+E(src(a))+'" target="_blank" rel="noopener">🔍 Mở ảnh gốc để phóng to</a>'}),
  delev:async i=>{if(V.armEv!==i){V.armEv=i;return render()}V.armEv=null;const e=S.evidence[i];del('evidence',i);if(!e.asset.startsWith('data:'))await sb.storage.from('media').remove([e.asset])},
  reflect:i=>form('Phản tư · '+S.students[i].name,{conf:3,got:'',hard:'',next:''},[['conf','Mức tự tin (1–5)','number'],['got','Em hiểu được gì','area'],['hard','Còn khó ở đâu','area'],['next','Lần sau em sẽ làm gì','area']],v=>{const s=clone(S.students[i]);s.reflections=(s.reflections||[]).concat({id:uid(),date:today(),...v,conf:n15(v.conf)}).slice(-60);save('students',i,s)}),
  sendhw:h=>{const hw=pData.hw.find(x=>x.id===h),a=hw.questions.map((_,n)=>draft(h+'.'+n)),text=draft(h+'.text');if(!a.some(x=>x.trim())&&!text.trim()&&!(pending[DK(h)]||[]).length)return toast('Chụp ảnh bài làm hoặc viết câu trả lời trước.');send('hw',{hw:h,a,text},h)},
@@ -687,9 +795,20 @@ newev:()=>evForm(V.pf),evfor:a=>{const n=a.indexOf('|');evForm(a.slice(0,n),a.sl
   if(!r.data.session)return renderAuth('Tài khoản đã tạo. Mở email để xác nhận rồi đăng nhập.');start()},
  link:async()=>{const code=$('#code').value,name=($('#pname').value.trim()||'')+' ('+$('#who').value+')';const r=await sb.rpc('link_student',{p_code:code,p_name:name.trim()});if(r.error)return renderLink('Mã không đúng. Kiểm tra lại với thầy.');child=r.data;famSig='';await loadFamily();toast('Đã liên kết ✓')},
  reload:()=>location.reload(),
+ pushon:enablePush,sched:()=>schedForm(sel),change:changeForm,
+ daytog:n=>{if(M.sc[n])delete M.sc[n];else M.sc[n]={time:'18:00',dur:90};drawModal()},
+ checkslot:a=>{const[sid,date,time,dur]=a.split('|');sessionForm(null,date,{sid,time,dur})},
+ fmon:n=>{const d=pd(feeMonth+'-01');d.setMonth(d.getMonth()+ +n);feeMonth=iso(d).slice(0,7);render()},
+ pay:payForm,setfee:feeForm,
+ delpay:a=>{const[sid,id]=a.split('|');if(V.armP!==id){V.armP=id;return render()}V.armP=null;const s=clone(S.students[sid]);s.payments=s.payments.filter(p=>p.id!==id);save('students',sid,s)},
+ remind:i=>{const f=feeOf(i,feeMonth);notify([i],'Nhắc học phí','Còn '+money(f.owe)+'. Mở app để xem chi tiết.');toast('Đã gửi nhắc')},
+ bank:()=>form('Thông tin chuyển khoản',{bank:S.cfg.bank||''},[['bank','Ngân hàng, số tài khoản, tên, nội dung','area']],v=>{S.cfg.bank=v.bank;saveCfg()}),
+ keep:i=>{const e=clone(S.evidence[i]);e.keep=!e.keep;save('evidence',i,e)},
+ cleanset:()=>form('Tự dọn ảnh',{days:S.cfg.cleanDays??30},[['days','Xóa ảnh cũ hơn (ngày), 0 là tắt','number']],v=>{S.cfg.cleanDays=v.days<=0?0:Math.max(7,v.days);saveCfg()}),
+ cleannow:()=>cleanup(true).catch(()=>toast('Chưa dọn được, thử lại sau.')),
  password:()=>openModal({title:'Đổi mật khẩu',d:{a:'',b:''},body(){return '<label class="f">Mật khẩu mới (từ 6 ký tự)<input type="password" id="np1" data-f="a" autocomplete="new-password" value="'+E(this.d.a)+'"></label><label class="f">Nhập lại<input type="password" id="np2" data-f="b" autocomplete="new-password" value="'+E(this.d.b)+'"></label>'},okLabel:'Đổi mật khẩu',
   async ok(){const{a,b}=this.d;if(a.length<6||a!==b)return toast('Mật khẩu chưa đủ 6 ký tự hoặc hai ô không khớp.');const r=await sb.auth.updateUser({password:a});if(r.error)return toast('Chưa đổi được. Thử mật khẩu khác.');closeModal();toast('Đã đổi mật khẩu')}}),
- logout:async()=>{await sb.auth.signOut();location.reload()}
+ logout:async()=>{await disablePush();await sb.auth.signOut();location.reload()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&A[b.dataset.act])A[b.dataset.act](b.dataset.arg)});
 document.addEventListener('input',e=>{const t=e.target;
@@ -697,9 +816,11 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(M&&t.dataset.com)M.d.records[t.dataset.com].comment=t.value;
  else if(M&&t.dataset.m)M[t.dataset.m]=t.value;
  else if(t.id==='rtext')rep.text=t.value;
+ else if(M&&t.dataset.slot){const[n,k]=t.dataset.slot.split('|');M.sc[n][k]=t.value}
  else if(t.dataset.d)drafts[DK(t.dataset.d)]=t.value;
  else if(t.dataset.reply)replies[t.dataset.reply]=t.value});
 document.addEventListener('change',async e=>{const t=e.target;
+ if(M&&t.id==='sel-sid'&&M.sc){M.d.sid=t.value;drawModal();return}
  if(t.dataset.pick&&t.files.length){const k=DK(t.dataset.pick),fs=[...t.files];toast('Đang xử lý ảnh…');for(const f of fs){if((pending[k]||[]).length>=8)break;try{const p=await prepare(f);if(p.kind==='img')(pending[k]=pending[k]||[]).push(p)}catch(x){upErr(x)}}renderFamily();return}
  if((t.id==='evfile'||t.id==='evfile2')&&t.files[0]&&M){const m=M,f=t.files[0];m.busy=true;drawModal();try{m.file=await prepare(f)}catch(x){upErr(x)}m.busy=false;if(M===m)drawModal();return}
  if(t.dataset.shot&&t.files[0]&&M){const m=M,sid=t.dataset.shot,f=t.files[0];toast('Đang tải ảnh…');try{const p=await prepare(f);if(p.kind!=='img')throw{code:'type'};const r={kind:'img',asset:await store(p.blob,sid)};m.pend.push({id:uid(),at:Date.now(),sid,sess:m.d.id,tag:'Trong buổi học',note:'',rating:0,show:true,...r});if(M===m)drawModal()}catch(x){upErr(x)}return}
@@ -744,7 +865,7 @@ async function start(){
    await loadDocs();
    for(const r of await all('portal',['student_id']))portalDocs[r.student_id]='';
    for(const r of await all('invites',['student_id']))codes[r.student_id]=r.code;
-   db=true;ready=true;await pollTeacher();render();schedulePortal();
+   db=true;ready=true;await pollTeacher();render();schedulePortal();cleanup().catch(()=>{});
   }else await loadFamily();
   setInterval(()=>{if(document.visibilityState==='visible')(isTeacher?pollTeacher():!$('#code')&&loadFamily(true)).catch?.(()=>{})},20000);
  }catch(e){center('<p>Không tải được dữ liệu. Kiểm tra mạng.</p>'+btn('reload','Thử lại','pri'))}
