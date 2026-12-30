@@ -374,7 +374,7 @@ function gradeForm(h,i){
 function reflectHtml(r){return '<div class="item"><div class="grow sm"><span class="up">'+full(r.date)+' · tự tin '+r.conf+'/5</span><br><b>Hiểu được:</b> '+E(r.got)+'<br><b>Còn khó:</b> '+E(r.hard)+'<br><b>Lần sau em sẽ:</b> '+E(r.next)+'</div></div>'}
 
 /* ---------- thông báo đẩy ---------- */
-async function pushCall(body){const r=await sb.functions.invoke('push',{body});if(r.error)throw r.error;return r.data}
+async function pushCall(body){const r=await sb.functions.invoke('swift-action',{body});if(r.error)throw r.error;return r.data}
 function notify(students,title,body){if(!isTeacher||!students.length)return;setTimeout(()=>pushCall({students,title,body}).catch(()=>{}),3500)}
 const unb64u=t=>Uint8Array.from(atob((t+'==='.slice((t.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function enablePush(){
@@ -386,7 +386,11 @@ async function enablePush(){
   const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(key)});
   must(await sb.from('push_subs').upsert({endpoint:sub.endpoint,user_id:me.id,sub:sub.toJSON()}));
   toast('Đã bật thông báo trên máy này ✓');
- }catch(e){toast('Chưa bật được. Thầy cần cài hàm thông báo trên Supabase.')}
+ }catch(e){
+  const c=e&&e.context&&e.context.status;
+  const why=c===404?'Không thấy hàm tên "swift-action" trên Supabase.':c===401?'Hàm từ chối (401). Hãy tắt "Verify JWT" của hàm swift-action.':c>=500?'Hàm bị lỗi ('+c+'). Kiểm tra đã chạy nang-cap.sql, rồi xem mục Logs của hàm swift-action.':e&&e.name==='FunctionsFetchError'?'Không gọi được hàm. Kiểm tra đường dẫn hàm kết thúc đúng bằng /swift-action và đã tắt "Verify JWT".':'Lỗi: '+((e&&(e.message||e.name))||e);
+  alert('Chưa bật được thông báo.\n'+why+(c?'\nMã lỗi: '+c:''));
+ }
 }
 async function disablePush(){try{const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}}catch(e){}}
 
