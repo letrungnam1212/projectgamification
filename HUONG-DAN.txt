@@ -1,0 +1,34 @@
+LỚP HỌC XP - CÀI ĐẶT (làm 1 lần, khoảng 15 phút, tốt nhất trên máy tính)
+
+A. TẠO ĐÁM MÂY (Supabase, gói Free)
+1. Vào supabase.com, đăng ký, bấm New project. Region chọn Singapore.
+2. Mở SQL Editor, dán toàn bộ tệp schema.sql, bấm Run.
+3. Authentication > Sign In / Providers > Email: TẮT "Confirm email".
+4. Authentication > Users > Add user: tạo tài khoản của thầy (email + mật khẩu), chọn Auto Confirm.
+5. Quay lại SQL Editor, chạy dòng sau (đổi email thành email của thầy):
+   insert into teachers select id from auth.users where email='EMAIL_CUA_THAY';
+6. Project Settings > API: chép Project URL và khóa anon public vào tệp config.js.
+   Tuyệt đối không dùng khóa service_role.
+
+B. ĐƯA APP LÊN MẠNG (Netlify, miễn phí)
+1. Vào app.netlify.com/drop, đăng nhập.
+2. Kéo cả thư mục lop-hoc-app thả vào trang. Bạn nhận được địa chỉ dạng https://ten-gi-do.netlify.app
+3. Mở địa chỉ đó, đăng nhập tài khoản thầy.
+4. Cài đặt > "Tên lớp, đơn vị điểm..." > dán địa chỉ app vào ô Link.
+
+C. CHUYỂN DỮ LIỆU ĐÃ NHẬP Ở BẢN CŨ
+Bản cũ (trong Claude): Cài đặt > Tải bản sao lưu.
+Bản mới: Cài đặt > Khôi phục từ tệp. (Ảnh và ghi âm cũ không chuyển theo.)
+
+D. MỜI PHỤ HUYNH
+Học sinh > mở hồ sơ > Sao chép tin nhắn mời > gửi Zalo.
+Bố, mẹ, học sinh: mỗi người tự tạo tài khoản rồi nhập cùng một mã.
+Cài lên điện thoại:
+ - iPhone: mở bằng Safari > nút Chia sẻ > Thêm vào MH chính.
+ - Android: mở bằng Chrome > nút ba chấm > Cài đặt ứng dụng.
+
+E. LƯU Ý
+- Gói Free của Supabase có giới hạn dung lượng và tạm dừng dự án khi lâu không dùng. Vào dashboard bấm Restore.
+- App chưa gửi thông báo đẩy. App tự tải dữ liệu mới khoảng 20 giây một lần khi đang mở.
+- Chưa có nút quên mật khẩu. Đặt lại trong Authentication > Users.
+- Đây là ứng dụng cài từ trình duyệt, không có trên App Store hay CH Play.
